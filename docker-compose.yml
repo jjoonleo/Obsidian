@@ -7,6 +7,6 @@ services:
       - "5555:80"
     volumes:
       # Host folder that contains Quartz build output (synced to ${DEPLOY_PATH}/site)
-      - "${DEPLOY_PATH:-/srv/quartz}/site:/usr/share/nginx/html:ro"
+      - "./site:/usr/share/nginx/html:ro"
       # Nginx config to support Quartz pretty URLs (e.g. /foo -> /foo.html)
       - "./nginx/default.conf:/etc/nginx/conf.d/default.conf:ro"
