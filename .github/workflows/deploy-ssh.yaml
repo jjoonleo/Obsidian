@@ -1,0 +1,75 @@
+name: Deploy to Server (SSH)
+
+on:
+  push:
+    branches:
+      - v4
+  workflow_dispatch:
+
+# Minimal permissions: just read the repo contents
+permissions:
+  contents: read
+
+concurrency:
+  group: deploy-ssh-v4
+  cancel-in-progress: true
+
+jobs:
+  deploy:
+    name: Build and deploy via SSH
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Setup Node
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Build Quartz
+        run: npx quartz build -d docs
+
+      - name: Start SSH agent
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.SSH_PRIVATE_KEY }}
+
+      - name: Add server to known_hosts
+        run: |
+          SSH_PORT="${SSH_PORT:-22}"
+          mkdir -p ~/.ssh
+          ssh-keyscan -p "${SSH_PORT}" -H "${SSH_HOST}" >> ~/.ssh/known_hosts
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+
+      - name: Sync built site to server
+        run: |
+          SSH_PORT="${SSH_PORT:-22}"
+          rsync -az --delete \
+            -e "ssh -p ${SSH_PORT}" \
+            ./public/ "${SSH_USER}@${SSH_HOST}:${DEPLOY_PATH}/"
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          DEPLOY_PATH: ${{ secrets.DEPLOY_PATH }}
+
+      - name: Reload nginx container
+        run: |
+          SSH_PORT="${SSH_PORT:-22}"
+          ssh -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
+            "docker exec ${NGINX_CONTAINER} nginx -s reload || docker restart ${NGINX_CONTAINER}"
+        env:
+          SSH_HOST: ${{ secrets.SSH_HOST }}
+          SSH_USER: ${{ secrets.SSH_USER }}
+          SSH_PORT: ${{ secrets.SSH_PORT }}
+          NGINX_CONTAINER: ${{ secrets.NGINX_CONTAINER }}
