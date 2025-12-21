@@ -67,9 +67,9 @@ jobs:
         run: |
           SSH_PORT="${SSH_PORT:-22}"
           ssh -p "${SSH_PORT}" "${SSH_USER}@${SSH_HOST}" \
-            "docker exec ${NGINX_CONTAINER} nginx -s reload || docker restart ${NGINX_CONTAINER}"
+            "sudo docker exec ${NGINX_CONTAINER} nginx -s reload || sudo docker restart ${NGINX_CONTAINER}"
         env:
           SSH_HOST: ${{ secrets.SSH_HOST }}
           SSH_USER: ${{ secrets.SSH_USER }}
           SSH_PORT: ${{ secrets.SSH_PORT }}
-          NGINX_CONTAINER: ${{ secrets.NGINX_CONTAINER }}
+
